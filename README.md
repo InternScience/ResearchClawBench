@@ -65,6 +65,7 @@ Most AI benchmarks evaluate what models **know**. We evaluate what agents can **
 
 ### 📢 News
 
+- **2026-12-18** 📊 Added [NAIStein](https://nais-kr.github.io/NAIStein/) with community-submitted results for all 40 tasks using Solar Mini 4.5 (average score 27.13). Results are available on the [Leaderboard](https://internscience.github.io/ResearchClawBench-Home/).
 - **2026-12-01** 🎉 The [ResearchClawBench paper](https://arxiv.org/pdf/2606.07591) has been accepted to [AAAI 2027 (AAAI-27)](https://aaai.org/conference/aaai/aaai-27/).
 - **2026-10-28** 📊 Updated [jiutian-DeepInsight](https://deemed-held-physiology-linear.trycloudflare.com/landing/index.html) evaluation results for 33 retained tasks (average score 28.38). Results are available on the [Leaderboard](https://internscience.github.io/ResearchClawBench-Home/).
 - **2026-09-17** 📊 Added [InnoClaw (2.0)](https://github.com/SpectrAI-Initiative/InnoClaw) with a new complete set of 40 task results using GPT-5.5, listed alongside the previous InnoClaw entry (average score 34.89, ranking #2 among agents). Results are available on the [Leaderboard](https://internscience.github.io/ResearchClawBench-Home/).
