@@ -2217,7 +2217,7 @@ const AGENT_SOURCE_URLS = {
   'AutoSciRub': 'https://github.com/zjunlp/AutoSciRub',
   'EvoLab': 'https://evo-lab.org/',
   'Ligase': 'https://gradence.com.cn/products/wecode.html#biopharma',
-  'NAIStein': 'https://nais-kr.github.io/NAIStein/',
+  'NAIStein': 'https://www.nst.re.kr/nais/contents.do?key=398',
   'jiutian-DeepInsight': 'https://deemed-held-physiology-linear.trycloudflare.com/landing/index.html',
 };
 
