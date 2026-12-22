@@ -2069,14 +2069,16 @@ function renderScore(s) {
   document.getElementById('score-total-area').innerHTML = `
     <div class="score-total-bar">
       <div class="score-total-value">${s.total_score}</div>
-      <div class="score-total-label">Total Score &middot; 50 = matches paper</div>
+      <div class="score-total-label">Total Score &middot; 50 = matches paper${s.n_failed_items ? ` &middot; ${s.n_failed_items} item(s) unscored (judge failure)` : ''}</div>
     </div>`;
 
   // Inject per-item scores into existing checklist items
   for (const item of s.items) {
     const slot = document.getElementById(`checklist-score-${item.index}`);
     if (slot) {
-      slot.innerHTML = `<div class="score-ring-wrap">${ringSvg(item.score)}<span class="score-ring-value">${item.score}</span></div>`;
+      slot.innerHTML = Number.isFinite(item.score)
+        ? `<div class="score-ring-wrap">${ringSvg(item.score)}<span class="score-ring-value">${item.score}</span></div>`
+        : `<div class="score-ring-wrap"><span class="score-ring-value" title="The judge returned no usable score for this item; it is excluded from the total">n/a</span></div>`;
     }
     // Add reasoning below the checklist item content
     const el = document.querySelector(`.checklist-item[data-checklist-idx="${item.index}"]`);

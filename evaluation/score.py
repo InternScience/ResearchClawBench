@@ -173,11 +173,36 @@ def _score_single_item(agent: LLMAgent, report_text: str, item: dict,
                        max_try=2)
 
     if result and isinstance(result, dict):
-        return {
-            "score": max(0, min(100, int(result.get("score", 0)))),
-            "reasoning": str(result.get("reasoning", "")),
-        }
-    return {"score": 0, "reasoning": "Failed to parse scoring response."}
+        try:
+            score = max(0, min(100, int(float(result["score"]))))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            score = None
+        if score is not None:
+            return {"score": score, "reasoning": str(result.get("reasoning", ""))}
+    # A judge failure is not a score of 0 ("criterion absent"): leave it unscored.
+    return {"score": None, "reasoning": "Failed to parse scoring response."}
+
+
+def _weighted_total(checklist: list, raw_results: list) -> tuple[list, float, float, int]:
+    """Weighted mean over the items the judge actually scored; failed items are reported, not averaged in."""
+    results, total_weighted, total_weight, n_failed = [], 0.0, 0.0, 0
+    for i, (item, score_result) in enumerate(zip(checklist, raw_results)):
+        weight = float(item.get("weight", 1.0))
+        sr = score_result if score_result else {"score": None, "reasoning": "Scoring failed."}
+        results.append({
+            "index": i,
+            "type": item.get("type", "text"),
+            "content": item.get("content", "")[:200],
+            "weight": weight,
+            "score": sr["score"],
+            "reasoning": sr["reasoning"],
+        })
+        if sr["score"] is None:
+            n_failed += 1
+            continue
+        total_weighted += sr["score"] * weight
+        total_weight += weight
+    return results, total_weighted, total_weight, n_failed
 
 
 def score_workspace(workspace: str | Path) -> dict:
@@ -251,23 +276,9 @@ def score_workspace(workspace: str | Path) -> dict:
     raw_results = multi_thread(inputs, score_item, max_workers=min(len(checklist), 16), use_tqdm=False)
 
     # Build results
-    results = []
-    total_weighted = 0.0
-    total_weight = 0.0
-
-    for i, (item, score_result) in enumerate(zip(checklist, raw_results)):
-        weight = float(item.get("weight", 1.0))
-        sr = score_result if score_result else {"score": 0, "reasoning": "Scoring failed."}
-        results.append({
-            "index": i,
-            "type": item.get("type", "text"),
-            "content": item.get("content", "")[:200],
-            "weight": weight,
-            "score": sr["score"],
-            "reasoning": sr["reasoning"],
-        })
-        total_weighted += sr["score"] * weight
-        total_weight += weight
+    results, total_weighted, total_weight, n_failed = _weighted_total(checklist, raw_results)
+    if results and n_failed == len(results):
+        return {"error": "Judge failed on every checklist item; no score was produced"}
 
     final_score = (total_weighted / total_weight) if total_weight > 0 else 0
 
@@ -278,7 +289,17 @@ def score_workspace(workspace: str | Path) -> dict:
         "items": results,
         "total_score": round(final_score, 2),
         "total_weight": total_weight,
+        "n_failed_items": n_failed,
     }
+    if n_failed:
+        # What the total would be if every unscored item had scored 0 or 100.
+        failed_weight = sum(r["weight"] for r in results if r["score"] is None)
+        all_weight = total_weight + failed_weight
+        if all_weight > 0:
+            score_data["total_score_range"] = [
+                round(total_weighted / all_weight, 2),
+                round((total_weighted + 100 * failed_weight) / all_weight, 2),
+            ]
 
     score_path = workspace / "_score.json"
     with open(score_path, "w", encoding="utf-8") as f:
