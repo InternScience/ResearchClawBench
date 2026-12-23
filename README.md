@@ -391,6 +391,7 @@ Install whichever agent(s) you plan to benchmark. You do not need every built-in
 | **ResearchClaw** | [ymx10086/ResearchClaw](https://github.com/ymx10086/ResearchClaw) | `pip install` |
 | **LingTai** | [Lingtai-AI/lingtai](https://github.com/Lingtai-AI/lingtai) | Official GitHub repository |
 | **ResearchHarness** | [InternScience/ResearchHarness](https://github.com/InternScience/ResearchHarness) | Lightweight baseline harness for testing different LLMs; install with `pip install researchharness`. The Web UI preset still uses a local checkout path in `agents.json`. |
+| **VeriLoop** | [shangliy/VeriLoop](https://github.com/shangliy/VeriLoop) | Pure Python 3.10+ stdlib autonomous research OS with deterministic verification gates (`git clone` or set `VERILOOP_BIN=/path/to/VeriLoop/veriloop`; supports `VERILOOP_PROVIDER=claude-cli\|codex-cli\|gemini-cli`) |
 
 #### 5. Launch
 
@@ -477,6 +478,7 @@ ResearchClawBench ships with built-in support for Claude Code, Codex CLI, ARIS C
 | <img src="evaluation/static/logos/researchclaw.svg" width="16" /> **ResearchClaw** | `researchclaw agent -m ...` | AI research assistant with built-in skills |
 | <img src="evaluation/static/logos/lingtai.png" width="16" /> **LingTai** | `cd <WORKSPACE> && lingtai-tui -p <PROMPT>` | Substrate for an AI organization |
 | <img src="evaluation/static/logos/rh.svg" width="16" /> **ResearchHarness** | `python3 /abs/path/to/ResearchHarness/run_agent.py ...` | Lightweight baseline harness for testing different LLMs |
+| <img src="evaluation/static/logos/veriloop.svg" width="16" /> **VeriLoop** | `veriloop research -w <WORKSPACE> --level 1 --idea <PROMPT> ...` | Verifiable autonomous research OS with deterministic evidence gates & Theory↔Experiment refinement |
 
 #### 🔧 Add Your Own Agent
 

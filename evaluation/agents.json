@@ -52,5 +52,11 @@
     "icon": "H",
     "logo": "/static/logos/rh.svg",
     "cmd": "python3 /abs/path/to/ResearchHarness/run_agent.py <PROMPT> --workspace-root <WORKSPACE> --role-prompt-file /abs/path/to/ResearchHarness/benchmarks/ResearchClawBench/role_prompt.md"
+  },
+  "veriloop": {
+    "label": "VeriLoop",
+    "icon": "V",
+    "logo": "/static/logos/veriloop.svg",
+    "cmd": "bash -c 'set -euo pipefail; ws=\"$1\"; prompt=\"$2\"; bin=\"${VERILOOP_BIN:-veriloop}\"; exec \"$bin\" research -w \"$ws\" --level 1 --idea \"$prompt\" --provider \"${VERILOOP_PROVIDER:-claude-cli}\" --sandbox local' -- <WORKSPACE> <PROMPT>"
   }
 }
