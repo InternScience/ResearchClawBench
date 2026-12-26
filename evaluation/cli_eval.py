@@ -662,6 +662,8 @@ def _score_completed_run(workspace: Path, scorer: ScorerConfig) -> tuple[float |
         return None, None, "Scorer returned a non-dict result."
     if score_data.get("error"):
         return None, score_data, str(score_data["error"])
+    if score_data.get("status") == "incomplete":
+        return None, score_data, f"Judge incomplete: unscored checklist items {score_data.get('unscored_items', [])}"
     total = score_data.get("total_score")
     return (float(total) if total is not None else None), score_data, ""
 
