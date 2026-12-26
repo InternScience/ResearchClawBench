@@ -17,6 +17,13 @@ WORKSPACES_DIR.mkdir(exist_ok=True)
 # Judge model used by the scorer. Keep explicit: no default model fallback.
 JUDGE_MODEL_NAME = os.environ.get("JUDGE_MODEL_NAME", "")
 
+# Extra judging passes over checklist items whose judgment failed (API error or
+# unparseable reply). Successful items are never re-judged. Set JUDGE_ITEM_RETRIES=0 to disable.
+try:
+    JUDGE_ITEM_RETRIES = max(0, int(os.environ.get("JUDGE_ITEM_RETRIES", "2")))
+except ValueError:
+    JUDGE_ITEM_RETRIES = 2
+
 # Agent presets loaded from agents.json
 # <PROMPT> and <WORKSPACE> are replaced at runtime in run_task.py
 _agents_path = Path(__file__).parent / "agents.json"

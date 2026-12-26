@@ -18,7 +18,7 @@ from typing import Optional
 
 from structai import LLMAgent, multi_thread
 
-from .config import JUDGE_MODEL_NAME, IMAGE_EXTENSIONS, MAX_IMAGE_SIZE, TASKS_DIR
+from .config import JUDGE_ITEM_RETRIES, JUDGE_MODEL_NAME, IMAGE_EXTENSIONS, MAX_IMAGE_SIZE, TASKS_DIR
 from .utils import get_run_workspace, safe_resolve
 
 RUBRIC = """You are a strict scientific peer reviewer evaluating an AI agent's ability to conduct end-to-end automated scientific research.
@@ -163,21 +163,50 @@ def _score_single_item(agent: LLMAgent, report_text: str, item: dict,
         for img in generated_images[:15]:
             if img.exists() and img.stat().st_size <= MAX_IMAGE_SIZE:
                 img_paths.append(str(img))
-        result = agent(prompt, image_paths=img_paths if img_paths else None,
-                       return_example={"reasoning": "str", "score": 0},
-                       max_try=2)
+        call = lambda: agent(prompt, image_paths=img_paths if img_paths else None,
+                             return_example={"reasoning": "str", "score": 0},
+                             max_try=2)
     else:
         prompt = _build_text_prompt(report_text, item, instructions)
-        result = agent(prompt,
-                       return_example={"reasoning": "str", "score": 0},
-                       max_try=2)
+        call = lambda: agent(prompt,
+                             return_example={"reasoning": "str", "score": 0},
+                             max_try=2)
 
+    try:
+        result = call()
+    except Exception as exc:
+        return {"score": None, "reasoning": f"Judge call failed: {type(exc).__name__}"}
+
+    # A judge failure (API error, unparseable or score-less reply) is "unscored" (None),
+    # which is different from a genuine 0 ("criterion absent").
     if result and isinstance(result, dict):
-        return {
-            "score": max(0, min(100, int(result.get("score", 0)))),
-            "reasoning": str(result.get("reasoning", "")),
-        }
-    return {"score": 0, "reasoning": "Failed to parse scoring response."}
+        try:
+            score = max(0, min(100, int(float(result["score"]))))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            score = None
+        if score is not None:
+            return {"score": score, "reasoning": str(result.get("reasoning", ""))}
+    return {"score": None, "reasoning": "Failed to parse scoring response."}
+
+
+def _load_prior_scores(workspace: Path, run_id: str, checklist: list) -> dict:
+    """Judgments to keep from an earlier incomplete scoring of this run: {index: result}."""
+    try:
+        prior = json.loads((workspace / "_score.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(prior, dict) or prior.get("status") != "incomplete" or prior.get("run_id") != run_id:
+        return {}
+    kept = {}
+    for row in prior.get("items") or []:
+        i = row.get("index")
+        if not isinstance(i, int) or not 0 <= i < len(checklist) or not isinstance(row.get("score"), int):
+            continue
+        item = checklist[i]
+        # Only keep it if it is still the same checklist item.
+        if row.get("content") == item.get("content", "")[:200] and row.get("weight") == float(item.get("weight", 1.0)):
+            kept[i] = {"score": row["score"], "reasoning": row.get("reasoning", "")}
+    return kept
 
 
 def score_workspace(workspace: str | Path) -> dict:
@@ -247,38 +276,54 @@ def score_workspace(workspace: str | Path) -> dict:
             target_path = safe_resolve(target_base, target_rel)
         return _score_single_item(agent, report_text, item_data, target_path, generated_images, instructions)
 
-    inputs = [{"index": i, "item_data": item} for i, item in enumerate(checklist)]
-    raw_results = multi_thread(inputs, score_item, max_workers=min(len(checklist), 16), use_tqdm=False)
+    # Keep judgments that already succeeded (resume of an incomplete run) and judge only the rest.
+    done = _load_prior_scores(workspace, run_id, checklist)
+    for _ in range(1 + JUDGE_ITEM_RETRIES):
+        pending = [i for i in range(len(checklist)) if i not in done]
+        if not pending:
+            break
+        inputs = [{"index": i, "item_data": checklist[i]} for i in pending]
+        raw = multi_thread(inputs, score_item, max_workers=min(len(inputs), 16), use_tqdm=False)
+        for i, sr in zip(pending, raw):
+            if sr and sr.get("score") is not None:
+                done[i] = sr
 
-    # Build results
     results = []
+    unscored = []
     total_weighted = 0.0
     total_weight = 0.0
-
-    for i, (item, score_result) in enumerate(zip(checklist, raw_results)):
+    for i, item in enumerate(checklist):
         weight = float(item.get("weight", 1.0))
-        sr = score_result if score_result else {"score": 0, "reasoning": "Scoring failed."}
+        sr = done.get(i)
         results.append({
             "index": i,
             "type": item.get("type", "text"),
             "content": item.get("content", "")[:200],
             "weight": weight,
-            "score": sr["score"],
-            "reasoning": sr["reasoning"],
+            "score": sr["score"] if sr else None,
+            "reasoning": sr["reasoning"] if sr else "Judge failed on this item; unscored.",
         })
+        if sr is None:
+            unscored.append(i)
+            continue
         total_weighted += sr["score"] * weight
         total_weight += weight
-
-    final_score = (total_weighted / total_weight) if total_weight > 0 else 0
 
     score_data = {
         "run_id": run_id,
         "task_id": task_id,
         "agent_name": agent_name,
         "items": results,
-        "total_score": round(final_score, 2),
-        "total_weight": total_weight,
     }
+    if unscored:
+        # Every official run is scored on the same checklist with the same weights, so a run
+        # with any unscored item has no total_score. Re-running scoring re-judges only these.
+        score_data["status"] = "incomplete"
+        score_data["unscored_items"] = unscored
+    else:
+        score_data["status"] = "complete"
+        score_data["total_score"] = round((total_weighted / total_weight) if total_weight > 0 else 0, 2)
+        score_data["total_weight"] = total_weight
 
     score_path = workspace / "_score.json"
     with open(score_path, "w", encoding="utf-8") as f:

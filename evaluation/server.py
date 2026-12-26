@@ -507,7 +507,10 @@ def api_score_run(run_id):
     if score_path.exists() and not request.args.get("force"):
         try:
             with open(score_path, "r", encoding="utf-8") as f:
-                return jsonify(json.load(f))
+                existing = json.load(f)
+            # An incomplete score is not final: re-judge only its unscored items.
+            if not (isinstance(existing, dict) and existing.get("status") == "incomplete"):
+                return jsonify(existing)
         except (json.JSONDecodeError, OSError):
             pass  # Fall through to re-score
 
@@ -593,7 +596,10 @@ def api_leaderboard():
 
         task_id = run["task_id"]
         agent = score_data.get("agent_name", run.get("agent_name", "Unknown"))
-        total = score_data.get("total_score", 0)
+        total = score_data.get("total_score")
+        # Incomplete runs (unscored judge items) and error files have no total; never rank them.
+        if score_data.get("status") == "incomplete" or isinstance(total, bool) or not isinstance(total, (int, float)):
+            continue
         entry = {
             "score": total,
             "run_id": run["run_id"],

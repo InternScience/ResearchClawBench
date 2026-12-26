@@ -2066,7 +2066,12 @@ function renderScore(s) {
   }
 
   // Show total score at the top
-  document.getElementById('score-total-area').innerHTML = `
+  const incomplete = s.status === 'incomplete' || !Number.isFinite(s.total_score);
+  document.getElementById('score-total-area').innerHTML = incomplete ? `
+    <div class="score-total-bar">
+      <div class="score-total-value">Incomplete</div>
+      <div class="score-total-label">${(s.unscored_items || []).length} item(s) not scored (judge failure); score again to re-judge only those</div>
+    </div>` : `
     <div class="score-total-bar">
       <div class="score-total-value">${s.total_score}</div>
       <div class="score-total-label">Total Score &middot; 50 = matches paper</div>
@@ -2076,7 +2081,9 @@ function renderScore(s) {
   for (const item of s.items) {
     const slot = document.getElementById(`checklist-score-${item.index}`);
     if (slot) {
-      slot.innerHTML = `<div class="score-ring-wrap">${ringSvg(item.score)}<span class="score-ring-value">${item.score}</span></div>`;
+      slot.innerHTML = Number.isFinite(item.score)
+        ? `<div class="score-ring-wrap">${ringSvg(item.score)}<span class="score-ring-value">${item.score}</span></div>`
+        : `<div class="score-ring-wrap"><span class="score-ring-value" title="Judge failure: not scored">n/a</span></div>`;
     }
     // Add reasoning below the checklist item content
     const el = document.querySelector(`.checklist-item[data-checklist-idx="${item.index}"]`);
